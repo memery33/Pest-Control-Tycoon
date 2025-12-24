@@ -1,4 +1,4 @@
-// Mission Select Modal - Choose worker for mission
+// Mission Select Modal - Updated to start gameplay
 import React from 'react';
 import {
   View,
@@ -16,12 +16,14 @@ interface MissionSelectModalProps {
   visible: boolean;
   mission: Mission | null;
   onClose: () => void;
+  onMissionStart?: (missionId: string) => void;
 }
 
 export const MissionSelectModal: React.FC<MissionSelectModalProps> = ({
   visible,
   mission,
   onClose,
+  onMissionStart,
 }) => {
   const { workers, startMission } = useGameStore();
 
@@ -35,6 +37,10 @@ export const MissionSelectModal: React.FC<MissionSelectModalProps> = ({
   const handleSelectWorker = (workerId: string) => {
     if (startMission(mission.id, workerId)) {
       onClose();
+      // Trigger mission gameplay
+      if (onMissionStart) {
+        onMissionStart(mission.id);
+      }
     }
   };
 
@@ -64,13 +70,21 @@ export const MissionSelectModal: React.FC<MissionSelectModalProps> = ({
             <View style={styles.detailItem}>
               <Ionicons name="time" size={20} color="#2196F3" />
               <Text style={styles.detailValue}>{mission.duration}s</Text>
-              <Text style={styles.detailLabel}>Duration</Text>
+              <Text style={styles.detailLabel}>Time Limit</Text>
             </View>
             <View style={styles.detailItem}>
               <Ionicons name="star" size={20} color="#FFD700" />
               <Text style={styles.detailValue}>Lv.{mission.requiredLevel}+</Text>
               <Text style={styles.detailLabel}>Required</Text>
             </View>
+          </View>
+
+          {/* Info banner */}
+          <View style={styles.infoBanner}>
+            <Ionicons name="game-controller" size={20} color="#4CAF50" />
+            <Text style={styles.infoText}>
+              Enter the building and exterminate all pests!
+            </Text>
           </View>
 
           {/* Pest types */}
@@ -86,7 +100,7 @@ export const MissionSelectModal: React.FC<MissionSelectModalProps> = ({
           </View>
 
           {/* Worker selection */}
-          <Text style={styles.selectTitle}>Select a Tech:</Text>
+          <Text style={styles.selectTitle}>Select a Tech to Deploy:</Text>
           <ScrollView style={styles.workerList}>
             {availableWorkers.length === 0 ? (
               <Text style={styles.noWorkersText}>
@@ -108,7 +122,10 @@ export const MissionSelectModal: React.FC<MissionSelectModalProps> = ({
                       Level {worker.level} | x{worker.efficiency.toFixed(2)} efficiency
                     </Text>
                   </View>
-                  <Ionicons name="chevron-forward" size={24} color="#4CAF50" />
+                  <View style={styles.goButton}>
+                    <Text style={styles.goButtonText}>GO!</Text>
+                    <Ionicons name="arrow-forward" size={18} color="#fff" />
+                  </View>
                 </TouchableOpacity>
               ))
             )}
@@ -129,7 +146,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1a1a2e',
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
-    maxHeight: '80%',
+    maxHeight: '85%',
     paddingBottom: 40,
   },
   header: {
@@ -175,6 +192,22 @@ const styles = StyleSheet.create({
   detailLabel: {
     fontSize: 11,
     color: '#888',
+  },
+  infoBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(76,175,80,0.15)',
+    marginHorizontal: 16,
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 10,
+    gap: 10,
+  },
+  infoText: {
+    flex: 1,
+    fontSize: 13,
+    color: '#4CAF50',
+    fontWeight: '600',
   },
   pestsSection: {
     flexDirection: 'row',
@@ -245,5 +278,19 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#888',
     marginTop: 2,
+  },
+  goButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#4CAF50',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 8,
+    gap: 4,
+  },
+  goButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#fff',
   },
 });

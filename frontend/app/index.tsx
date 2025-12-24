@@ -1,4 +1,4 @@
-// Pest Control Tycoon - Incremental Clicker
+// Pest Control Tycoon - Main Game with Mission Gameplay
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { PestFarm } from '../src/components/PestFarm';
@@ -9,27 +9,28 @@ import { UpgradeShop } from '../src/components/UpgradeShop';
 import { BottomNav, TabType } from '../src/components/BottomNav';
 import { MissionSelectModal } from '../src/components/MissionSelectModal';
 import { BuildFloorModal } from '../src/components/BuildFloorModal';
+import { MissionGameplay } from '../src/components/MissionGameplay';
 import { useGameStore } from '../src/store/gameStore';
-import { Mission, TowerFloor } from '../src/types/game';
+import { Mission, TowerFloor, ActiveMission } from '../src/types/game';
 
 export default function GameScreen() {
-  const { loadGame, saveGame, tick } = useGameStore();
+  const { loadGame, saveGame, tick, addCoins, activeMissions, completeMission } = useGameStore();
   const [activeTab, setActiveTab] = useState<TabType>('farm');
   const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
   const [showBuildModal, setShowBuildModal] = useState(false);
+  const [playingMission, setPlayingMission] = useState<ActiveMission | null>(null);
 
   // Load game on mount
   useEffect(() => {
     loadGame();
   }, []);
 
-  // Game tick - auto income and mission progress
+  // Game tick
   useEffect(() => {
     const tickInterval = setInterval(() => {
       tick();
     }, 1000);
 
-    // Auto-save every 30 seconds
     const saveInterval = setInterval(() => {
       saveGame();
     }, 30000);
@@ -44,10 +45,45 @@ export default function GameScreen() {
     setSelectedMission(mission);
   };
 
+  const handleMissionStart = (missionId: string) => {
+    // Find the active mission that was just started
+    setTimeout(() => {
+      const mission = useGameStore.getState().activeMissions.find(m => m.id === missionId);
+      if (mission) {
+        setPlayingMission(mission);
+        setSelectedMission(null);
+      }
+    }, 100);
+  };
+
+  const handleMissionComplete = (success: boolean, coinsEarned: number) => {
+    if (playingMission) {
+      addCoins(coinsEarned);
+      completeMission(playingMission.id);
+      setPlayingMission(null);
+      setActiveTab('missions');
+    }
+  };
+
+  const handleMissionExit = () => {
+    // Exit without completing - mission continues in background
+    setPlayingMission(null);
+  };
+
   const handleFloorPress = (floor: TowerFloor) => {
-    // Could open floor detail modal in future
     console.log('Floor pressed:', floor);
   };
+
+  // If playing a mission, show mission gameplay
+  if (playingMission) {
+    return (
+      <MissionGameplay
+        mission={playingMission}
+        onComplete={handleMissionComplete}
+        onExit={handleMissionExit}
+      />
+    );
+  }
 
   const renderContent = () => {
     switch (activeTab) {
@@ -71,22 +107,18 @@ export default function GameScreen() {
 
   return (
     <View style={styles.container}>
-      {/* Main Content */}
       <View style={styles.content}>
         {renderContent()}
       </View>
 
-      {/* HUD - Always visible */}
       <GameHUD />
-
-      {/* Bottom Navigation */}
       <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
 
-      {/* Modals */}
       <MissionSelectModal
         visible={!!selectedMission}
         mission={selectedMission}
         onClose={() => setSelectedMission(null)}
+        onMissionStart={handleMissionStart}
       />
 
       <BuildFloorModal
@@ -104,6 +136,6 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    marginTop: 120, // Space for HUD
+    marginTop: 120,
   },
 });

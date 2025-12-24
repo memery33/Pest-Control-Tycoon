@@ -1,4 +1,4 @@
-// Pest Farm - Clicker Area with crawling pests
+// Pest Farm - Improved clicker with better hit detection
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   View,
@@ -11,14 +11,14 @@ import {
 import { useGameStore } from '../store/gameStore';
 import { Pest, PestType, PEST_CONFIG } from '../types/game';
 
-const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
-const FARM_HEIGHT = SCREEN_HEIGHT * 0.55;
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+const FARM_HEIGHT = 450;
 
 const generateId = () => Math.random().toString(36).substring(2, 9);
 
-const createPest = (spawnRate: number): Pest => {
+const createPest = (): Pest => {
   const types: PestType[] = ['ant', 'roach', 'spider', 'fly', 'wasp', 'termite', 'rat'];
-  const weights = [30, 25, 15, 15, 8, 5, 2]; // Rarity weights
+  const weights = [30, 25, 15, 15, 8, 5, 2];
   
   let random = Math.random() * 100;
   let selectedType: PestType = 'ant';
@@ -31,33 +31,35 @@ const createPest = (spawnRate: number): Pest => {
   }
   
   const config = PEST_CONFIG[selectedType];
-  const side = Math.floor(Math.random() * 4); // 0=top, 1=right, 2=bottom, 3=left
+  const side = Math.floor(Math.random() * 4);
   
   let x, y, targetX, targetY;
+  const padding = 50;
+  
   switch (side) {
     case 0: // top
-      x = Math.random() * SCREEN_WIDTH;
+      x = padding + Math.random() * (SCREEN_WIDTH - padding * 2);
       y = -config.size;
-      targetX = Math.random() * SCREEN_WIDTH;
+      targetX = padding + Math.random() * (SCREEN_WIDTH - padding * 2);
       targetY = FARM_HEIGHT + config.size;
       break;
     case 1: // right
       x = SCREEN_WIDTH + config.size;
-      y = Math.random() * FARM_HEIGHT;
+      y = padding + Math.random() * (FARM_HEIGHT - padding * 2);
       targetX = -config.size;
-      targetY = Math.random() * FARM_HEIGHT;
+      targetY = padding + Math.random() * (FARM_HEIGHT - padding * 2);
       break;
     case 2: // bottom
-      x = Math.random() * SCREEN_WIDTH;
+      x = padding + Math.random() * (SCREEN_WIDTH - padding * 2);
       y = FARM_HEIGHT + config.size;
-      targetX = Math.random() * SCREEN_WIDTH;
+      targetX = padding + Math.random() * (SCREEN_WIDTH - padding * 2);
       targetY = -config.size;
       break;
     default: // left
       x = -config.size;
-      y = Math.random() * FARM_HEIGHT;
+      y = padding + Math.random() * (FARM_HEIGHT - padding * 2);
       targetX = SCREEN_WIDTH + config.size;
-      targetY = Math.random() * FARM_HEIGHT;
+      targetY = padding + Math.random() * (FARM_HEIGHT - padding * 2);
   }
   
   return {
@@ -67,10 +69,10 @@ const createPest = (spawnRate: number): Pest => {
     y,
     targetX,
     targetY,
-    speed: config.speed * (0.8 + Math.random() * 0.4),
+    speed: config.speed * (0.5 + Math.random() * 0.5),
     value: config.baseValue,
     health: 1,
-    size: config.size,
+    size: config.size * 1.5, // Bigger hit area
   };
 };
 
@@ -81,39 +83,51 @@ interface TapEffect {
   value: number;
   opacity: Animated.Value;
   translateY: Animated.Value;
+  scale: Animated.Value;
+  isPestKill: boolean;
+}
+
+interface DeathEffect {
+  id: string;
+  x: number;
+  y: number;
+  emoji: string;
+  opacity: Animated.Value;
+  scale: Animated.Value;
 }
 
 export const PestFarm: React.FC = () => {
   const { tap, tapPower, coinMultiplier, pestSpawnRate, totalPestsKilled } = useGameStore();
   const [pests, setPests] = useState<Pest[]>([]);
   const [tapEffects, setTapEffects] = useState<TapEffect[]>([]);
+  const [deathEffects, setDeathEffects] = useState<DeathEffect[]>([]);
   const animationRef = useRef<number>();
-  const lastSpawnRef = useRef<number>(Date.now());
 
   // Spawn pests
   useEffect(() => {
     const spawnInterval = setInterval(() => {
-      const now = Date.now();
-      const timeSinceLastSpawn = now - lastSpawnRef.current;
-      const spawnChance = (pestSpawnRate * timeSinceLastSpawn) / 1000;
-      
-      if (Math.random() < spawnChance) {
+      if (Math.random() < pestSpawnRate * 0.3) {
         setPests(prev => {
-          if (prev.length < 15) {
-            return [...prev, createPest(pestSpawnRate)];
+          if (prev.length < 12) {
+            return [...prev, createPest()];
           }
           return prev;
         });
-        lastSpawnRef.current = now;
       }
-    }, 200);
+    }, 300);
 
     return () => clearInterval(spawnInterval);
   }, [pestSpawnRate]);
 
   // Animate pests
   useEffect(() => {
+    let lastTime = Date.now();
+    
     const animate = () => {
+      const now = Date.now();
+      const delta = (now - lastTime) / 16; // Normalize to ~60fps
+      lastTime = now;
+      
       setPests(prevPests => {
         return prevPests
           .map(pest => {
@@ -121,10 +135,10 @@ export const PestFarm: React.FC = () => {
             const dy = pest.targetY - pest.y;
             const distance = Math.sqrt(dx * dx + dy * dy);
             
-            if (distance < 5) return null; // Remove if reached target
+            if (distance < 10) return null;
             
-            const vx = (dx / distance) * pest.speed;
-            const vy = (dy / distance) * pest.speed;
+            const vx = (dx / distance) * pest.speed * delta;
+            const vy = (dy / distance) * pest.speed * delta;
             
             return {
               ...pest,
@@ -149,32 +163,76 @@ export const PestFarm: React.FC = () => {
   const handleTap = useCallback((event: any) => {
     const { locationX, locationY } = event.nativeEvent;
     
-    // Check if tapped on a pest
+    // Check if tapped on a pest - improved hit detection
     let tappedPest: Pest | null = null;
-    setPests(prevPests => {
-      const remaining: Pest[] = [];
-      for (const pest of prevPests) {
-        const dx = locationX - pest.x;
-        const dy = locationY - pest.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        
-        if (!tappedPest && distance < pest.size) {
-          tappedPest = pest;
-        } else {
-          remaining.push(pest);
-        }
+    let tappedIndex = -1;
+    
+    // Check all pests, prioritize closest to tap
+    let closestDistance = Infinity;
+    
+    pests.forEach((pest, index) => {
+      const dx = locationX - pest.x;
+      const dy = locationY - pest.y;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      const hitRadius = pest.size * 1.2; // Generous hit area
+      
+      if (distance < hitRadius && distance < closestDistance) {
+        closestDistance = distance;
+        tappedPest = pest;
+        tappedIndex = index;
       }
-      return remaining;
     });
+
+    // Remove tapped pest
+    if (tappedPest && tappedIndex >= 0) {
+      setPests(prev => prev.filter((_, i) => i !== tappedIndex));
+      
+      // Death effect
+      const deathOpacity = new Animated.Value(1);
+      const deathScale = new Animated.Value(1);
+      const deathId = generateId();
+      
+      setDeathEffects(prev => [...prev, {
+        id: deathId,
+        x: tappedPest!.x,
+        y: tappedPest!.y,
+        emoji: PEST_CONFIG[tappedPest!.type].emoji,
+        opacity: deathOpacity,
+        scale: deathScale,
+      }]);
+      
+      Animated.parallel([
+        Animated.timing(deathOpacity, {
+          toValue: 0,
+          duration: 300,
+          useNativeDriver: true,
+        }),
+        Animated.sequence([
+          Animated.timing(deathScale, {
+            toValue: 1.5,
+            duration: 100,
+            useNativeDriver: true,
+          }),
+          Animated.timing(deathScale, {
+            toValue: 0,
+            duration: 200,
+            useNativeDriver: true,
+          }),
+        ]),
+      ]).start(() => {
+        setDeathEffects(prev => prev.filter(e => e.id !== deathId));
+      });
+    }
 
     // Calculate coins earned
     const pestValue = tappedPest ? tappedPest.value : 0;
     const earned = Math.floor((tapPower + pestValue) * coinMultiplier);
     tap(pestValue);
 
-    // Show tap effect
+    // Show coin effect
     const opacity = new Animated.Value(1);
     const translateY = new Animated.Value(0);
+    const scale = new Animated.Value(tappedPest ? 1.5 : 1);
     const effectId = generateId();
     
     setTapEffects(prev => [...prev, {
@@ -184,6 +242,8 @@ export const PestFarm: React.FC = () => {
       value: earned,
       opacity,
       translateY,
+      scale,
+      isPestKill: !!tappedPest,
     }]);
 
     Animated.parallel([
@@ -193,14 +253,26 @@ export const PestFarm: React.FC = () => {
         useNativeDriver: true,
       }),
       Animated.timing(translateY, {
-        toValue: -50,
+        toValue: -60,
         duration: 800,
         useNativeDriver: true,
       }),
+      Animated.sequence([
+        Animated.timing(scale, {
+          toValue: tappedPest ? 1.8 : 1.2,
+          duration: 100,
+          useNativeDriver: true,
+        }),
+        Animated.timing(scale, {
+          toValue: 1,
+          duration: 700,
+          useNativeDriver: true,
+        }),
+      ]),
     ]).start(() => {
       setTapEffects(prev => prev.filter(e => e.id !== effectId));
     });
-  }, [tap, tapPower, coinMultiplier]);
+  }, [tap, tapPower, coinMultiplier, pests]);
 
   return (
     <TouchableWithoutFeedback onPress={handleTap}>
@@ -208,8 +280,8 @@ export const PestFarm: React.FC = () => {
         {/* Background */}
         <View style={styles.background}>
           <View style={styles.ground} />
-          <Text style={styles.tapHint}>TAP TO EXTERMINATE!</Text>
-          <Text style={styles.killCount}>🎯 {totalPestsKilled} pests eliminated</Text>
+          <Text style={styles.tapHint}>TAP THE BUGS!</Text>
+          <Text style={styles.killCount}>🎯 {totalPestsKilled} eliminated</Text>
         </View>
 
         {/* Pests */}
@@ -226,27 +298,53 @@ export const PestFarm: React.FC = () => {
               },
             ]}
           >
-            <Text style={[styles.pestEmoji, { fontSize: pest.size * 0.8 }]}>
+            <Text style={[styles.pestEmoji, { fontSize: pest.size * 0.7 }]}>
               {PEST_CONFIG[pest.type].emoji}
             </Text>
           </View>
         ))}
 
-        {/* Tap Effects */}
+        {/* Death Effects */}
+        {deathEffects.map(effect => (
+          <Animated.View
+            key={effect.id}
+            style={[
+              styles.deathEffect,
+              {
+                left: effect.x - 25,
+                top: effect.y - 25,
+                opacity: effect.opacity,
+                transform: [{ scale: effect.scale }],
+              },
+            ]}
+          >
+            <Text style={styles.deathEmoji}>💥</Text>
+          </Animated.View>
+        ))}
+
+        {/* Tap/Coin Effects */}
         {tapEffects.map(effect => (
           <Animated.View
             key={effect.id}
             style={[
               styles.tapEffect,
               {
-                left: effect.x - 30,
-                top: effect.y - 20,
+                left: effect.x - 40,
+                top: effect.y - 25,
                 opacity: effect.opacity,
-                transform: [{ translateY: effect.translateY }],
+                transform: [
+                  { translateY: effect.translateY },
+                  { scale: effect.scale },
+                ],
               },
             ]}
           >
-            <Text style={styles.tapEffectText}>+${effect.value}</Text>
+            <Text style={[
+              styles.tapEffectText,
+              effect.isPestKill && styles.tapEffectTextBonus,
+            ]}>
+              +${effect.value}
+            </Text>
           </Animated.View>
         ))}
       </View>
@@ -274,15 +372,16 @@ const styles = StyleSheet.create({
     backgroundColor: '#2d5a27',
   },
   tapHint: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: 'rgba(255,255,255,0.2)',
-    letterSpacing: 2,
+    fontSize: 28,
+    fontWeight: '900',
+    color: 'rgba(255,255,255,0.15)',
+    letterSpacing: 3,
   },
   killCount: {
-    fontSize: 14,
-    color: 'rgba(255,255,255,0.4)',
+    fontSize: 16,
+    color: 'rgba(255,255,255,0.3)',
     marginTop: 10,
+    fontWeight: '600',
   },
   pest: {
     position: 'absolute',
@@ -292,17 +391,31 @@ const styles = StyleSheet.create({
   pestEmoji: {
     textAlign: 'center',
   },
+  deathEffect: {
+    position: 'absolute',
+    width: 50,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  deathEmoji: {
+    fontSize: 40,
+  },
   tapEffect: {
     position: 'absolute',
-    width: 60,
+    width: 80,
     alignItems: 'center',
   },
   tapEffectText: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '800',
     color: '#4CAF50',
     textShadowColor: '#000',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
+    textShadowOffset: { width: 2, height: 2 },
+    textShadowRadius: 4,
+  },
+  tapEffectTextBonus: {
+    fontSize: 28,
+    color: '#FFD700',
   },
 });
