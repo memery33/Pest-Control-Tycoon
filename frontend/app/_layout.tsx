@@ -12,7 +12,8 @@ export default function RootLayout() {
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: '#0a0a0a' },
+            contentStyle: { backgroundColor: '#0a0a1a' },
+            animation: 'fade',
           }}
         />
       </SafeAreaProvider>

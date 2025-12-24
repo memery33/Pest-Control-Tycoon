@@ -1,66 +1,118 @@
-// Game Types for Pest Control Tycoon
+// Game Types for Pest Control Tycoon - Incremental Clicker
 
 export interface Worker {
   id: string;
   name: string;
-  skill: number; // 1-100
-  happiness: number; // 1-100
-  assignedRoomId: string | null;
+  level: number;
+  efficiency: number; // multiplier for mission rewards
+  assignedTo: 'idle' | 'mission' | 'autoExterminate';
+  missionId?: string;
   color: string;
-  hireDate: number;
+  avatar: string;
 }
 
-export type RoomType = 'office' | 'training' | 'storage';
-
-export interface Room {
+export interface TechBay {
   id: string;
-  type: RoomType;
-  level: number; // 1-3
-  position: number; // horizontal position in building
-  floor: number; // 0 = ground, 1 = second floor, etc.
-  workers: string[]; // worker IDs assigned
-  maxWorkers: number;
-  lastCollected?: number; // timestamp for revenue collection
+  level: number;
+  workerId: string | null;
+  position: number; // floor position in tower
+  unlocked: boolean;
+}
+
+export interface TowerFloor {
+  id: string;
+  type: 'techBay' | 'storage' | 'training' | 'research' | 'autoExterminator';
+  level: number;
+  position: number;
+  workerId?: string | null;
+  bonus: number; // percentage bonus this floor provides
+}
+
+export type PestType = 'ant' | 'roach' | 'spider' | 'fly' | 'wasp' | 'termite' | 'rat';
+
+export interface Pest {
+  id: string;
+  type: PestType;
+  x: number;
+  y: number;
+  targetX: number;
+  targetY: number;
+  speed: number;
+  value: number;
+  health: number;
+  size: number;
 }
 
 export interface Mission {
   id: string;
-  title: string;
+  name: string;
   description: string;
+  location: string;
+  difficulty: number; // 1-5
+  duration: number; // seconds
   reward: number;
-  supplyCost: number;
-  requiredSkill: number;
-  duration: number; // milliseconds
+  xpReward: number;
+  requiredLevel: number;
+  pestTypes: PestType[];
+  buildingType: 'house' | 'restaurant' | 'warehouse' | 'office' | 'hospital' | 'factory';
   startedAt?: number;
   assignedWorkerId?: string;
-  pestType: PestType;
+  completed?: boolean;
 }
 
-export type PestType = 'ants' | 'roaches' | 'termites' | 'rodents' | 'wasps';
+export interface ActiveMission extends Mission {
+  progress: number; // 0-100
+  startedAt: number;
+  assignedWorkerId: string;
+}
+
+export interface Upgrade {
+  id: string;
+  name: string;
+  description: string;
+  category: 'tap' | 'auto' | 'mission' | 'special';
+  level: number;
+  maxLevel: number;
+  baseCost: number;
+  costMultiplier: number;
+  effect: number;
+  effectType: 'tapPower' | 'autoRate' | 'missionSpeed' | 'coinMultiplier' | 'pestSpawn';
+}
 
 export interface GameState {
-  money: number;
-  supplies: number;
+  coins: number;
+  totalCoins: number;
+  totalTaps: number;
+  totalPestsKilled: number;
+  tapPower: number;
+  autoExterminate: number; // coins per second
+  coinMultiplier: number;
   workers: Worker[];
-  rooms: Room[];
+  towerFloors: TowerFloor[];
   missions: Mission[];
-  activeMissions: Mission[];
+  activeMissions: ActiveMission[];
   completedMissions: number;
-  totalEarnings: number;
-  gameTime: number; // in-game time
+  upgrades: Upgrade[];
+  maxWorkers: number;
+  pestSpawnRate: number; // pests per second
   lastSaved?: number;
 }
 
-export interface RoomConfig {
-  type: RoomType;
-  name: string;
-  description: string;
-  baseCost: number;
-  upgradeCost: number[];
-  maxWorkers: number[];
-  revenuePerWorker?: number;
-  skillBoostPerHour?: number;
-  storageCapacity?: number[];
-  icon: string;
-  color: string;
-}
+export const PEST_CONFIG: Record<PestType, { emoji: string; baseValue: number; speed: number; size: number; color: string }> = {
+  ant: { emoji: '🐜', baseValue: 1, speed: 2, size: 24, color: '#4a4a4a' },
+  roach: { emoji: '🪳', baseValue: 3, speed: 1.5, size: 32, color: '#8B4513' },
+  spider: { emoji: '🕷️', baseValue: 5, speed: 2.5, size: 28, color: '#2d2d2d' },
+  fly: { emoji: '🪰', baseValue: 2, speed: 4, size: 20, color: '#228B22' },
+  wasp: { emoji: '🐝', baseValue: 8, speed: 3, size: 30, color: '#FFD700' },
+  termite: { emoji: '🐛', baseValue: 4, speed: 1, size: 22, color: '#D2691E' },
+  rat: { emoji: '🐀', baseValue: 15, speed: 2, size: 40, color: '#808080' },
+};
+
+export const BUILDING_TYPES = {
+  house: { emoji: '🏠', name: 'House' },
+  restaurant: { emoji: '🍽️', name: 'Restaurant' },
+  warehouse: { emoji: '🏭', name: 'Warehouse' },
+  office: { emoji: '🏢', name: 'Office Building' },
+  hospital: { emoji: '🏥', name: 'Hospital' },
+  factory: { emoji: '🏭', name: 'Factory' },
+};

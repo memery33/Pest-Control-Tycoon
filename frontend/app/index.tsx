@@ -1,116 +1,97 @@
-// Pest Control Tycoon - Main Game Screen
+// Pest Control Tycoon - Incremental Clicker
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet } from 'react-native';
-import { Building } from '../src/components/Building';
-import { HUD } from '../src/components/HUD';
-import { BottomBar } from '../src/components/BottomBar';
-import { MissionPanel } from '../src/components/MissionPanel';
-import { WorkerMenu } from '../src/components/WorkerMenu';
-import { BuildMenu } from '../src/components/BuildMenu';
-import { GameMenu } from '../src/components/GameMenu';
-import { RoomDetailModal } from '../src/components/RoomDetailModal';
+import { PestFarm } from '../src/components/PestFarm';
+import { GameHUD } from '../src/components/GameHUD';
+import { Tower } from '../src/components/Tower';
+import { MissionMap } from '../src/components/MissionMap';
+import { UpgradeShop } from '../src/components/UpgradeShop';
+import { BottomNav, TabType } from '../src/components/BottomNav';
+import { MissionSelectModal } from '../src/components/MissionSelectModal';
+import { BuildFloorModal } from '../src/components/BuildFloorModal';
 import { useGameStore } from '../src/store/gameStore';
-import { Room } from '../src/types/game';
+import { Mission, TowerFloor } from '../src/types/game';
 
 export default function GameScreen() {
-  const { loadGame, refreshMissions, trainWorkers, saveGame } = useGameStore();
-  
-  // Modal states
-  const [showMissions, setShowMissions] = useState(false);
-  const [showWorkers, setShowWorkers] = useState(false);
-  const [showBuildMenu, setShowBuildMenu] = useState(false);
-  const [showGameMenu, setShowGameMenu] = useState(false);
-  const [showRoomDetail, setShowRoomDetail] = useState(false);
-  const [selectedRoom, setSelectedRoom] = useState<Room | null>(null);
-  const [buildFloor, setBuildFloor] = useState(0);
+  const { loadGame, saveGame, tick } = useGameStore();
+  const [activeTab, setActiveTab] = useState<TabType>('farm');
+  const [selectedMission, setSelectedMission] = useState<Mission | null>(null);
+  const [showBuildModal, setShowBuildModal] = useState(false);
 
-  // Load game on start
+  // Load game on mount
   useEffect(() => {
     loadGame();
   }, []);
 
-  // Game loop - refresh missions and train workers
+  // Game tick - auto income and mission progress
   useEffect(() => {
-    const missionInterval = setInterval(() => {
-      refreshMissions();
-    }, 30000); // Every 30 seconds
+    const tickInterval = setInterval(() => {
+      tick();
+    }, 1000);
 
-    const trainingInterval = setInterval(() => {
-      trainWorkers();
-    }, 10000); // Every 10 seconds
-
-    // Auto-save every minute
+    // Auto-save every 30 seconds
     const saveInterval = setInterval(() => {
       saveGame();
-    }, 60000);
+    }, 30000);
 
     return () => {
-      clearInterval(missionInterval);
-      clearInterval(trainingInterval);
+      clearInterval(tickInterval);
       clearInterval(saveInterval);
     };
   }, []);
 
-  const handleRoomPress = (room: Room) => {
-    setSelectedRoom(room);
-    setShowRoomDetail(true);
+  const handleMissionSelect = (mission: Mission) => {
+    setSelectedMission(mission);
   };
 
-  const handleAddRoom = (floor: number) => {
-    setBuildFloor(floor);
-    setShowBuildMenu(true);
+  const handleFloorPress = (floor: TowerFloor) => {
+    // Could open floor detail modal in future
+    console.log('Floor pressed:', floor);
+  };
+
+  const renderContent = () => {
+    switch (activeTab) {
+      case 'farm':
+        return <PestFarm />;
+      case 'tower':
+        return (
+          <Tower
+            onBuildFloor={() => setShowBuildModal(true)}
+            onFloorPress={handleFloorPress}
+          />
+        );
+      case 'missions':
+        return <MissionMap onSelectMission={handleMissionSelect} />;
+      case 'shop':
+        return <UpgradeShop />;
+      default:
+        return <PestFarm />;
+    }
   };
 
   return (
     <View style={styles.container}>
-      {/* Main Building View */}
-      <Building
-        onRoomPress={handleRoomPress}
-        onAddRoom={handleAddRoom}
-      />
+      {/* Main Content */}
+      <View style={styles.content}>
+        {renderContent()}
+      </View>
 
-      {/* HUD - Top Resources */}
-      <HUD
-        onMenuPress={() => setShowGameMenu(true)}
-        onStatsPress={() => setShowGameMenu(true)}
-      />
+      {/* HUD - Always visible */}
+      <GameHUD />
 
-      {/* Bottom Action Bar */}
-      <BottomBar
-        onMissionsPress={() => setShowMissions(true)}
-        onWorkersPress={() => setShowWorkers(true)}
-      />
+      {/* Bottom Navigation */}
+      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
 
       {/* Modals */}
-      <MissionPanel
-        visible={showMissions}
-        onClose={() => setShowMissions(false)}
+      <MissionSelectModal
+        visible={!!selectedMission}
+        mission={selectedMission}
+        onClose={() => setSelectedMission(null)}
       />
 
-      <WorkerMenu
-        visible={showWorkers}
-        onClose={() => setShowWorkers(false)}
-        selectedRoom={selectedRoom}
-      />
-
-      <BuildMenu
-        visible={showBuildMenu}
-        floor={buildFloor}
-        onClose={() => setShowBuildMenu(false)}
-      />
-
-      <GameMenu
-        visible={showGameMenu}
-        onClose={() => setShowGameMenu(false)}
-      />
-
-      <RoomDetailModal
-        visible={showRoomDetail}
-        room={selectedRoom}
-        onClose={() => {
-          setShowRoomDetail(false);
-          setSelectedRoom(null);
-        }}
+      <BuildFloorModal
+        visible={showBuildModal}
+        onClose={() => setShowBuildModal(false)}
       />
     </View>
   );
@@ -119,6 +100,10 @@ export default function GameScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#87CEEB',
+    backgroundColor: '#0a0a1a',
+  },
+  content: {
+    flex: 1,
+    marginTop: 120, // Space for HUD
   },
 });
