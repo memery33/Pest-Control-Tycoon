@@ -137,7 +137,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
       ),
     });
     
-    return true;\n  },
+    return true;
+  },
 
   hireWorker: () => {
     const state = get();
